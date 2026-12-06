@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -251,14 +252,23 @@ def changes(old, current):
 def telegram(token, method, payload):
     req = urllib.request.Request('https://api.telegram.org/bot' + token + '/' + method,
                                  data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(req, timeout=45) as r:
-            data = json.load(r)
-        if not data.get('ok'):
-            raise RuntimeError('Telegram request rejected')
-        return data['result']
-    except Exception:
-        raise RuntimeError('Telegram request failed; check token and bot permissions') from None
+    # Read-only calls are retried so a transient Telegram/network hiccup does
+    # not waste the whole minute; sends stay single-attempt to avoid duplicates.
+    attempts = 3 if method in ('getMe', 'getUpdates') else 1
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                data = json.load(r)
+            if not data.get('ok'):
+                raise RuntimeError('Telegram request rejected')
+            return data['result']
+        except RuntimeError:
+            raise
+        except Exception:
+            if attempt + 1 < attempts:
+                time.sleep(5 * (attempt + 1))
+                continue
+            raise RuntimeError('Telegram request failed; check token and bot permissions') from None
 
 def update_health(state, success):
     failures = state.get('scan_failures', 0)
