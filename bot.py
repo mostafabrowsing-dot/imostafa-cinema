@@ -246,7 +246,13 @@ def changes(old, current):
         added = added_booking_dates(old.get(slug, {}), movie)
         if added:
             events.append(make_card(slug, movie, added))
-        # Same-day showtime notifications disabled at user's request.
+        # New showtimes on days that already had bookings (enabled at the
+        # user's request, 2026-12-10). A sold-out time that turns bookable
+        # again after a cancellation is not new: merge_seen keeps it in the
+        # seen state, so it never matches here.
+        entries = new_session_entries(old.get(slug, {}), movie)
+        if entries:
+            events.extend(make_time_cards(slug, movie, entries))
     return events
 
 def telegram(token, method, payload):
@@ -307,8 +313,6 @@ def main():
     if not state.get('day_baseline_v3'):
         for pending in state['subscribers'].values():
             pending[:] = [item for item in pending if not isinstance(item, dict)]
-    for pending in state['subscribers'].values():
-        pending[:] = [item for item in pending if not (isinstance(item, dict) and item.get('kind') == 'new_times')]
     updates = telegram(token, 'getUpdates', {'offset': state['offset'], 'timeout': 0, 'allowed_updates': ['message']})
     print(f'Telegram updates received: {len(updates)}')
     for update in updates:
