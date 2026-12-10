@@ -26,16 +26,15 @@ class BookingDateTests(unittest.TestCase):
         self.assertEqual(b.added_booking_dates(previous, {'dates':['20261217']}), [])
         self.assertEqual(b.added_booking_dates({}, {'dates':['20261217']}), ['20261217'])
 
-    def test_new_showtime_on_existing_date_alerts(self):
+    def test_new_showtime_on_existing_date_paused(self):
+        # "New showtime added" alerts are paused at the user's request
+        # (2026-12-10): a genuinely new session on an existing date must
+        # NOT alert until he asks to re-enable them.
         old = {'title':'Film','dates':['20261217'],'listed_dates':['20261217'],'sessions_by_date':{'20261217':{}},'session_baseline_v2':True}
         movie = {'title':'Film','dates':['20261217'],'sessions_by_date':{'20261217':{'gold|900':{'format':'GOLD','minutes':900,'time':'3:00pm','booking_link_present':True}}}}
         with patch.object(b, 'get_page', return_value=''):
-            events = b.changes({'film':old},{'film':movie})
-        self.assertEqual(len(events), 1)
-        self.assertEqual(events[0].get('kind'), 'new_times')
-        self.assertIn('New showtime added', events[0]['caption'])
-        self.assertIn('3:00pm', events[0]['caption'])
-        # A sold-out time that becomes bookable again is not new.
+            self.assertEqual(b.changes({'film':old},{'film':movie}), [])
+        # A sold-out time that becomes bookable again is not new either.
         old2 = b.merge_seen(old, movie)
         movie2 = {'title':'Film','dates':['20261217'],'sessions_by_date':{'20261217':{'gold|900':{'format':'GOLD','minutes':900,'time':'3:00pm','booking_link_present':True}}}}
         with patch.object(b, 'get_page', return_value=''):

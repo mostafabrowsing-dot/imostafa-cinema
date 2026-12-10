@@ -246,13 +246,14 @@ def changes(old, current):
         added = added_booking_dates(old.get(slug, {}), movie)
         if added:
             events.append(make_card(slug, movie, added))
-        # New showtimes on days that already had bookings (enabled at the
-        # user's request, 2026-12-10). A sold-out time that turns bookable
-        # again after a cancellation is not new: merge_seen keeps it in the
-        # seen state, so it never matches here.
-        entries = new_session_entries(old.get(slug, {}), movie)
-        if entries:
-            events.extend(make_time_cards(slug, movie, entries))
+        # New showtimes on days that already had bookings are PAUSED at the
+        # user's request (2026-12-10) until he asks to re-enable them. The
+        # detection helpers (new_session_entries / make_time_cards) are kept
+        # intact so re-enabling is a one-line revert here plus the test.
+        # Sessions still get recorded in the seen state by merge_seen in
+        # main(), so nothing added during the pause will re-alert later.
+        # A sold-out time that turns bookable again after a cancellation is
+        # not new: merge_seen keeps it in the seen state.
     return events
 
 def telegram(token, method, payload):
