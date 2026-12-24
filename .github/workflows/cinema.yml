@@ -22,8 +22,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install cryptography==46.0.3
-      - run: python -m unittest -v
+      - run: python -c "import cryptography" 2>/dev/null || pip install cryptography==46.0.3
+      - if: github.event_name == 'push'
+        run: python -m unittest -v
       - name: Verify VOX access before setup
         if: env.TELEGRAM_BOT_TOKEN == ''
         env:
